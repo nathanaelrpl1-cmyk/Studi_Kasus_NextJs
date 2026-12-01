@@ -73,16 +73,5 @@
   - Tabel `ruang`: RLS aktif, `anon` dan `authenticated` hanya diberi hak `SELECT`; `INSERT`, `UPDATE`, dan `DELETE` dicabut (`REVOKE`).
   - Tabel `peminjaman`: RLS aktif tanpa policy untuk `anon`/`authenticated` serta seluruh hak akses dicabut (`REVOKE ALL`), sehingga data pribadi peminjam tidak dapat diakses lewat REST API publik.
 
----
-
-## 6. Satu Masalah yang Ditemui (Gejala, Penyebab, Perbaikan)
-
-- **Gejala:** Pada Next.js 16 dengan opsi `cacheComponents: true` aktif di `next.config.ts`, pembacaan `cookies()`, `searchParams`, `params`, dan `new Date()` langsung di root layout atau halaman memicu peringatan/error `blocking-prerender-dynamic` saat proses build produksi, serta berkas `middleware.ts` telah digantikan oleh konvensi `proxy.ts`.
-- **Penyebab:** Fitur Cache Components mengharuskan bagian halaman yang bergantung pada data permintaan atau waktu saat ini dipisahkan ke dalam batas `<Suspense>` agar kerangka statis tetap dapat di-prerender, sementara intersepsi rute pada Next.js 16 menggunakan ekspor fungsi `proxy` di `proxy.ts`.
-- **Perbaikan:** Membungkus komponen async pembaca `cookies()`, `params`, `searchParams`, dan kueri basis data ke dalam `<Suspense>` (disertai `await connection()` pada helper pengambilan data di `lib/data.ts`), serta mengimplementasikan proteksi rute admin pada `proxy.ts` dengan ekspor `proxy(request)`.
-
----
-
-## 7. Bagian yang Belum Selesai
-
-- Sudah selesai semua
+## 6. Password Admin
+- [@Nath_160209]
