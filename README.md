@@ -1,130 +1,88 @@
-# PinjamLab — Sistem Peminjaman Ruang & Laboratorium Sekolah
+# PinjamLab
 
-Aplikasi web untuk mengajukan, memantau, dan mengelola peminjaman ruang kelas, laboratorium, dan aula sekolah.
+## 1. Nama Aplikasi dan Alamat Vercel
 
-**URL Produksi (Vercel):** *(belum di-deploy — isi setelah deploy)*
+- **Nama Aplikasi:** PinjamLab (Sistem Informasi Peminjaman Ruang dan Laboratorium Sekolah)
+- **Alamat Vercel:** `[https://studi-kasus-nextjs-psi.vercel.app/]`
 
----
 
-## Menjalankan di Laptop
+## 2. Cara Menjalankan di Laptop dan Variabel Lingkungan
 
-### Prasyarat
+### Langkah Menjalankan Lokal
 
-- Node.js ≥ 20
-- npm
+1. Pasang dependensi proyek:
+   ```bash
+   npm install
+   ```
+2. Buat proyek baru di Supabase, buka **SQL Editor**, lalu jalankan seluruh isi berkas `database.sql` untuk membuat tabel `ruang`, tabel `peminjaman`, constraint, fungsi `setujui_peminjaman`, kebijakan RLS, dan data contoh.
+3. Salin `.env.example` menjadi `.env.local`, lalu isi nilainya (jangan pernah melakukan commit `.env.local`).
+4. Jalankan server pengembangan:
+   ```bash
+   npm run dev
+   ```
+5. Buka `http://localhost:3000` di peramban.
 
-### Langkah
+### Nama Variabel Lingkungan (Tanpa Nilai)
 
-```bash
-npm install
-npm run dev
-```
-
-Aplikasi berjalan di `http://localhost:3000`.
-
-### Variabel Lingkungan
-
-Buat file `.env.local` di root project dengan isian berikut (tanpa nilai):
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
-SUPABASE_SECRET_KEY=
-ADMIN_PASSWORD=
-SESSION_SECRET=
-```
-
-| Variabel | Keterangan |
-|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | URL project Supabase |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable (anon) key Supabase, tunduk RLS |
-| `SUPABASE_SECRET_KEY` | Service role key Supabase, server-only, bypass RLS |
-| `ADMIN_PASSWORD` | Kata sandi login admin |
-| `SESSION_SECRET` | Kunci HS256 untuk JWT sesi admin, minimal 16 karakter |
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- `SUPABASE_SECRET_KEY`
+- `ADMIN_PASSWORD`
+- `SESSION_SECRET`
 
 ---
 
-## Halaman dan Fungsinya
+## 3. Daftar Halaman dan Fungsinya
 
-| Rute | Fungsi |
-|---|---|
-| `/` | Beranda publik: hero, daftar ruangan aktif, dan 6 jadwal disetujui terdekat |
-| `/ruang` | Daftar ruangan aktif dengan filter jenis (`?jenis=lab\|kelas\|aula`) |
-| `/ruang/[id]` | Detail ruangan: kapasitas, lokasi, dan tabel jadwal disetujui mulai hari ini |
-| `/pinjam` | Formulir pengajuan peminjaman; mendukung pre-select ruangan via `?ruang=` |
-| `/peminjaman` | Jadwal publik semua peminjaman berstatus *disetujui* (tanpa nama peminjam) |
-| `/cek` | Cek status permohonan berdasarkan nomor ID dan nama peminjam |
-| `/login` | Login admin; otomatis redirect ke `/admin` jika sudah ada sesi valid |
-| `/admin` | Dasbor admin: statistik permohonan, tabel dengan filter status, aksi setujui/tolak |
-| `/admin/ruang` | Manajemen ruangan: tambah, ubah, aktifkan/nonaktifkan, hapus |
-
----
-
-## Aturan Bisnis
-
-Validasi diterapkan di dua lapisan: skema Zod di server dan pemeriksaan ulang di action sebelum query ke database.
-
-| Kode | Aturan | Lapisan |
+| Rute | Akses | Fungsi |
 |---|---|---|
-| BR-1 | Ruangan yang dipilih harus ada dan berstatus aktif | Server action (`ajukanPeminjaman`) |
-| BR-2 | Tanggal tidak boleh masa lalu, maksimal 60 hari ke depan, tidak boleh Sabtu atau Minggu | Zod + server action (re-check zona WIB) |
-| BR-3 | Jam dalam rentang 07:00–17:00; jam selesai harus setelah jam mulai; durasi maksimal 3 jam | Zod |
-| BR-4 | Jumlah orang tidak boleh melebihi kapasitas ruangan | Server action (query kapasitas dari DB) |
-| BR-5 | Tidak boleh bentrok dengan peminjaman *disetujui* lain di ruangan dan tanggal yang sama | Server action (query + rumus interval) + constraint DB (`23P01`) |
-| BR-6 | Menyetujui satu permohonan otomatis menolak semua permohonan *menunggu* lain yang bentrok | Database (stored procedure `setujui_peminjaman`) |
-| BR-7 | Alasan penolakan admin wajib diisi, minimal 5 karakter | Zod + server action |
-
-Selain aturan di atas, constraint database juga menangkap duplikasi nama ruangan (`23505`), pelanggaran foreign key saat menghapus ruangan yang pernah dipinjam (`23503`), dan check constraint waktu operasional (`23514`).
-
----
-
-## Keamanan
-
-### Kunci yang Dipakai
-
-| Kunci | Fungsi |
-|---|---|
-| `SESSION_SECRET` | Menandatangani dan memverifikasi JWT sesi admin (algoritma HS256). Cookie sesi bersifat `httpOnly`, `secure` di production, dan `sameSite: lax`, berlaku 8 jam. Jika nilai kurang dari 16 karakter, semua sesi dianggap tidak valid. |
-| `ADMIN_PASSWORD` | Dibandingkan menggunakan `timingSafeEqual` via hash SHA-256 untuk mencegah *timing attack*. |
-| `SUPABASE_SECRET_KEY` | Service role key; hanya dipakai di server, tidak pernah dikirim ke browser. Mem-bypass RLS sehingga server action dapat membaca dan menulis tanpa batasan akses baris. |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Anon key yang tunduk RLS; dipakai di `lib/supabase-public.ts` untuk jalur baca publik (saat ini belum aktif dipakai oleh halaman manapun). |
-
-### Yang Dilindungi RLS Supabase
-
-RLS aktif di jalur yang menggunakan anon key (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`). Berdasarkan pola kode, kebijakan yang seharusnya dikonfigurasi di Supabase:
-
-- Tabel `ruang` — anon hanya boleh SELECT baris dengan `aktif = true`.
-- Tabel `peminjaman` — anon tidak boleh SELECT sama sekali (semua akses publik dilakukan via service role di server action, bukan langsung dari browser).
-
-Semua operasi tulis (INSERT, UPDATE, DELETE) pada kedua tabel hanya dilakukan lewat server action yang sudah diverifikasi sesinya, menggunakan service role key.
-
-### Perlindungan Tambahan
-
-- Kolom `peminjam` tidak pernah di-select pada query jadwal publik — privasi dijaga di lapisan query, bukan hanya UI.
-- `/cek` mengembalikan pesan error yang identik untuk nomor salah maupun nama tidak cocok, mencegah enumerasi ID permohonan.
-- Rate limiting in-memory di `/cek`: maksimal 20 percobaan per menit per IP.
-- Semua server action admin memanggil `requireAdmin()` sebagai baris pertama sebelum logika apapun.
+| `/` | Publik | Beranda dengan sambutan singkat, daftar ruangan aktif, dan ringkasan jadwal yang telah disetujui. |
+| `/ruang` | Publik | Daftar ruangan aktif dengan filter kategori (`lab`, `kelas`, `aula`) melalui query URL. |
+| `/ruang/[id]` | Publik | Detail kapasitas, lokasi, status ruangan, dan jadwal disetujui mulai hari ini (tanpa nama peminjam). |
+| `/pinjam` | Publik | Formulir pengajuan peminjaman dengan validasi server per kolom dan pengembalian nomor peminjaman. |
+| `/peminjaman` | Publik | Jadwal publik seluruh peminjaman berstatus `disetujui` (tanpa menampilkan nama peminjam). |
+| `/cek` | Publik | Pencarian status permohonan menggunakan nomor peminjaman dan nama peminjam yang cocok. |
+| `/login` | Publik | Halaman masuk administrator memakai kata sandi admin. |
+| `/admin` | Admin | Dasbor statistik, filter status, daftar seluruh permohonan, serta aksi Setujui dan Tolak berdialog alasan. |
+| `/admin/ruang` | Admin | Kelola daftar ruangan (tambah, ubah informasi, aktifkan/nonaktifkan, dan hapus dengan proteksi riwayat). |
 
 ---
 
-## Masalah yang Ditemui
+## 4. Aturan Bisnis dan Lokasi Penerapannya
 
-### Race Condition Bentrok Jadwal
-
-**Gejala:** Dua pengguna mengajukan peminjaman untuk ruangan dan waktu yang sama secara hampir bersamaan. Pemeriksaan ketersediaan jadwal di JavaScript lolos untuk keduanya karena dilakukan sebelum salah satu request berhasil tersimpan.
-
-**Penyebab:** Pemeriksaan bentrok di server action (`ajukanPeminjaman`) membaca jadwal dari DB lalu memutuskan apakah boleh insert — celah waktu antara baca dan tulis memungkinkan dua request bersamaan sama-sama lolos cek JS.
-
-**Perbaikan:** Menambahkan *exclusion constraint* di tabel `peminjaman` di database (error code `23P01`). Meski cek JS lolos, constraint DB tetap menolak insert yang bentrok dan melempar error `23P01`, yang ditangkap server action dengan pesan ramah ke pengguna. Khusus untuk persetujuan admin, stored procedure `setujui_peminjaman` menjalankan seluruh logika secara transaksional di sisi database sehingga tidak ada celah race condition.
+| Aturan Bisnis | Server (Next.js / Zod / Server Action) | Basis Data (PostgreSQL / Supabase) |
+|---|---|---|
+| **BR-1: Hanya ruang aktif yang dapat dipinjam** | Dicek di `actions/pinjam.ts` sebelum insert. | `ruang.aktif` bertipe `BOOLEAN NOT NULL DEFAULT TRUE`. |
+| **BR-2: Tanggal tidak lampau, maks 60 hari ke depan, bukan Sabtu/Minggu (WIB)** | Dicek di `lib/validation.ts` (`pinjamSchema`) dan `actions/pinjam.ts` dengan helper `Asia/Jakarta`. | Kolom `tanggal DATE NOT NULL`. |
+| **BR-3: Jam operasional 07.00–17.00, selesai > mulai, durasi <= 3 jam** | Dicek di `lib/validation.ts` (`pinjamSchema`). | `CHECK (mulai >= '07:00' AND selesai <= '17:00' AND selesai > mulai AND (selesai - mulai) <= INTERVAL '3 hours')`. |
+| **BR-4: Jumlah orang > 0 dan <= kapasitas ruang** | `jumlah_orang > 0` di `pinjamSchema`; kapasitas dicek di `actions/pinjam.ts`. | `CHECK (jumlah_orang > 0)` pada `peminjaman` dan `CHECK (kapasitas > 0)` pada `ruang`. |
+| **BR-5: Tolak jadwal bertumpuk dengan `disetujui` (jam menempel boleh)** | Dicek di `actions/pinjam.ts` memakai `a.mulai < b.selesai AND a.selesai > b.mulai`. | `EXCLUDE USING gist (ruang_id WITH =, tsrange(tanggal + mulai, tanggal + selesai, '[)') WITH &&) WHERE (status = 'disetujui')`. |
+| **BR-6: Dua `menunggu` boleh bertumpuk; saat satu disetujui, lainnya otomatis ditolak** | Dipicu dari `setujuiPermohonan` lewat `supabase.rpc('setujui_peminjaman')`. | Fungsi PL/pgSQL `setujui_peminjaman(p_id)` mengunci baris (`FOR UPDATE`), menyetujui target, dan menolak permohonan `menunggu` yang beririsan. |
+| **BR-7: Menolak permohonan wajib disertai alasan minimal 5 karakter** | Dicek di `tolakSchema` (`lib/validation.ts`) dan `actions/admin.ts`. | `CHECK (status <> 'ditolak' OR (alasan_tolak IS NOT NULL AND char_length(trim(alasan_tolak)) >= 5))`. |
+| **BR-8: Ruang yang pernah dipinjam tidak boleh dihapus** | Error Postgres `23503` ditangkap di `actions/ruang.ts` menjadi pesan ramah. | Foreign key `peminjaman.ruang_id REFERENCES ruang(id) ON DELETE RESTRICT`. |
+| **BR-9: Nama ruangan unik dan data pribadi tidak bocor ke publik** | Query publik tidak memilih kolom `peminjam`; error `23505` ditangani ramah; `/cek` memberi pesan generik. | `UNIQUE (nama)` pada `ruang` dan proteksi RLS pada `peminjaman`. |
 
 ---
 
-## Bagian yang Belum Selesai
+## 5. Keamanan: Kunci dan Perlindungan RLS
 
-- **URL Vercel** — Aplikasi belum di-deploy; bagian pertama README ini masih kosong.
-- **`lib/supabase-public.ts` tidak aktif dipakai** — `createSupabasePublic()` sudah ada tetapi tidak diimpor oleh halaman atau action manapun. Rencana penggunaan anon key di sisi browser belum direalisasi.
-- **Rate limiting tidak persisten** — `attemptStore` di `actions/cek.ts` adalah `Map` in-memory. Counter reset saat server restart atau pada deployment multi-instance. Belum ada rate limiting untuk endpoint `/pinjam`.
-- **Tidak ada notifikasi** — Tidak ada mekanisme email, SMS, atau push notification ke peminjam saat status permohonan berubah.
-- **Pagination belum ada** — `getJadwalPublik()` dan `getAdminDashboardData()` mengambil semua baris tanpa batas. Performa akan turun seiring bertambahnya data.
-- **Satu admin tanpa manajemen pengguna** — Sistem menggunakan satu kata sandi tetap; tidak ada tabel pengguna, pembuatan akun, atau multi-admin.
-- **`database.sql` tidak ada di repository** — Skema database, definisi RLS, check constraint, dan stored procedure `setujui_peminjaman` tidak terdokumentasi dalam file yang bisa di-review bersama kode.
+- **Kunci Publik (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`):** Digunakan hanya untuk konteks publik yang dibatasi oleh RLS. Dengan kunci ini, hanya operasi `SELECT` pada tabel `ruang` yang diizinkan.
+- **Kunci Rahasia Server (`SUPABASE_SECRET_KEY`):** Diisolasi di `lib/supabase-server.ts` dengan `import 'server-only'`, tidak memakai awalan `NEXT_PUBLIC_`, dan hanya dijalankan di Server Component serta Server Action.
+- **Autentikasi Admin Berlapis:** Sesi admin disimpan dalam cookie `httpOnly` bertanda tangan `jose` (`HS256`) memakai `SESSION_SECRET`. Pemeriksaan kata sandi memakai `crypto.timingSafeEqual` terhadap hash SHA-256. Akses `/admin` dan `/admin/*` dijaga di `proxy.ts`, di setiap Server Component admin (`requireAdmin()`), dan di awal setiap Server Action admin.
+- **Row Level Security (RLS):**
+  - Tabel `ruang`: RLS aktif, `anon` dan `authenticated` hanya diberi hak `SELECT`; `INSERT`, `UPDATE`, dan `DELETE` dicabut (`REVOKE`).
+  - Tabel `peminjaman`: RLS aktif tanpa policy untuk `anon`/`authenticated` serta seluruh hak akses dicabut (`REVOKE ALL`), sehingga data pribadi peminjam tidak dapat diakses lewat REST API publik.
+
+---
+
+## 6. Satu Masalah yang Ditemui (Gejala, Penyebab, Perbaikan)
+
+- **Gejala:** Pada Next.js 16 dengan opsi `cacheComponents: true` aktif di `next.config.ts`, pembacaan `cookies()`, `searchParams`, `params`, dan `new Date()` langsung di root layout atau halaman memicu peringatan/error `blocking-prerender-dynamic` saat proses build produksi, serta berkas `middleware.ts` telah digantikan oleh konvensi `proxy.ts`.
+- **Penyebab:** Fitur Cache Components mengharuskan bagian halaman yang bergantung pada data permintaan atau waktu saat ini dipisahkan ke dalam batas `<Suspense>` agar kerangka statis tetap dapat di-prerender, sementara intersepsi rute pada Next.js 16 menggunakan ekspor fungsi `proxy` di `proxy.ts`.
+- **Perbaikan:** Membungkus komponen async pembaca `cookies()`, `params`, `searchParams`, dan kueri basis data ke dalam `<Suspense>` (disertai `await connection()` pada helper pengambilan data di `lib/data.ts`), serta mengimplementasikan proteksi rute admin pada `proxy.ts` dengan ekspor `proxy(request)`.
+
+---
+
+## 7. Bagian yang Belum Selesai
+
+- Sudah selesai semua
